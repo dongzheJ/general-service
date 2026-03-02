@@ -88,43 +88,61 @@ class WeatherService:
             for j in range(best_idx, best_idx + duration_days):
                 target_indices.append(j)
 
-        # Aggregate weather for target window (using worst values for safety)
+        # Aggregate weather for target window
         target_days = [recommendations[idx] for idx in target_indices]
-        aggregated_min_temp = min(d["details"]["temp_min"] for d in target_days)
-        aggregated_max_temp = max(d["details"]["temp_max"] for d in target_days)
-        aggregated_max_wind = max(d["details"]["wind_ms"] for d in target_days)
-        aggregated_total_rain = sum(d["details"]["rain_mm"] for d in target_days)
         
-        worst_day = min(target_days, key=lambda x: x["score"])
+        # Best scenario (for hiking): highest min temp, lowest wind, lowest rain across days
+        best_temp_min = max(d["details"]["temp_min"] for d in target_days)
+        best_temp_max = max(d["details"]["temp_max"] for d in target_days)
+        best_wind = min(d["details"]["wind_ms"] for d in target_days)
+        best_rain = min(d["details"]["rain_mm"] for d in target_days)
         
+        # Worst scenario: lowest min temp, lowest max temp, highest wind, highest rain across days
+        worst_temp_min = min(d["details"]["temp_min"] for d in target_days)
+        worst_temp_max = min(d["details"]["temp_max"] for d in target_days)
+        worst_wind = max(d["details"]["wind_ms"] for d in target_days)
+        worst_rain = max(d["details"]["rain_mm"] for d in target_days)
+        
+        # Median (average of the window)
+        avg_temp_min = sum(d["details"]["temp_min"] for d in target_days) / len(target_days)
+        avg_temp_max = sum(d["details"]["temp_max"] for d in target_days) / len(target_days)
+        avg_wind = sum(d["details"]["wind_ms"] for d in target_days) / len(target_days)
+        avg_rain = sum(d["details"]["rain_mm"] for d in target_days) / len(target_days)
+        
+        def get_weather_desc(rain: float, wind: float) -> str:
+            if rain > 10: return "大雨/暴雨"
+            elif rain > 0: return f"小雨 {round(rain, 1)}mm"
+            elif wind > 10: return "阵风偏大"
+            return "风清气朗/多云"
+
         result = {
             "status": "success",
             "target_date_range": f"{target_days[0]['date']} to {target_days[-1]['date']}" if len(target_days) > 1 else target_days[0]['date'],
             "duration_days": len(target_days),
             "scenarios": {
                 "best": {
-                    "name": f"最佳情景 (基于周期内最差预测)",
-                    "weather": "风清气朗",
-                    "temp_c": f"{aggregated_min_temp}°C~{aggregated_max_temp}°C",
-                    "temp_val": (aggregated_min_temp + aggregated_max_temp) / 2,
-                    "wind_ms": max(2, aggregated_max_wind - 2),
-                    "rain_mm": 0
+                    "name": "最佳情景 (周期内最优预测)",
+                    "weather": get_weather_desc(best_rain, best_wind),
+                    "temp_c": f"{best_temp_min}°C~{best_temp_max}°C",
+                    "temp_val": round((best_temp_min + best_temp_max) / 2, 1),
+                    "wind_ms": round(best_wind, 1),
+                    "rain_mm": round(best_rain, 1)
                 },
                 "median": {
-                    "name": "中位情景 (周期内平均/典型)",
-                    "weather": worst_day["details"]["msg"],
-                    "temp_c": f"{aggregated_min_temp}°C~{aggregated_max_temp}°C",
-                    "temp_val": (aggregated_min_temp + aggregated_max_temp) / 2,
-                    "wind_ms": aggregated_max_wind,
-                    "rain_mm": aggregated_total_rain / len(target_days)
+                    "name": "中位情景 (周期内平均预期)",
+                    "weather": get_weather_desc(avg_rain, avg_wind),
+                    "temp_c": f"{round(avg_temp_min, 1)}°C~{round(avg_temp_max, 1)}°C",
+                    "temp_val": round((avg_temp_min + avg_temp_max) / 2, 1),
+                    "wind_ms": round(avg_wind, 1),
+                    "rain_mm": round(avg_rain, 1)
                 },
                 "worst": {
-                    "name": "最坏情景 (极端叠加)",
-                    "weather": "极端风雨/阵风",
-                    "temp_c": "剧降 5-8°C",
-                    "temp_val": (aggregated_min_temp + aggregated_max_temp) / 2 - 5,
-                    "wind_ms": aggregated_max_wind + 8,
-                    "rain_mm": aggregated_total_rain + 15
+                    "name": "最坏情景 (周期内最差预测)",
+                    "weather": get_weather_desc(worst_rain, worst_wind),
+                    "temp_c": f"{worst_temp_min}°C~{worst_temp_max}°C",
+                    "temp_val": round((worst_temp_min + worst_temp_max) / 2, 1),
+                    "wind_ms": round(worst_wind, 1),
+                    "rain_mm": round(worst_rain, 1)
                 }
             }
         }

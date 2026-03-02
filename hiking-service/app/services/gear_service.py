@@ -16,28 +16,26 @@ class GearService:
         
         daily_calories_kcal = 1500 + (300 * est_moving_time_hrs)
         
-        must_have = [
-            "防滑徒步鞋 (泥泞路面必备)",
-            "双登山杖 (减轻膝盖压力)",
-            "防雨罩与防水袋 (核心装备防潮)",
-            "头灯及备用电池"
-        ]
+        # ===== 量化指标计算 =====
         
-        is_day_hike = est_moving_time_hrs <= 8.0
+        # 装备级别
+        tent_wind_resistance_kmh = 60 if max_ele >= 2500 else 40
+        sleeping_bag_comfort_temp_c = temp_c - 5 if max_ele >= 2500 else temp_c - 2
         
-        if is_day_hike:
-            if daily_calories_kcal > 2500:
-                must_have.append("高热量路餐 (能量棒/坚果/巧克力等)")
-        else:
-            if max_ele >= 2500:
-                must_have.append("高山抗风帐篷 (抗风>60km/h)")
-                must_have.append(f"睡袋 (舒适温标建议 ≤ {temp_c - 5}℃)")
-            else:
-                must_have.append("可靠的三季帐篷 (普通丘陵防风防雨即可)")
-                must_have.append(f"睡袋 (舒适温标建议 ≤ {temp_c - 2}℃)")
-
-        if rain_mm > 0:
-            must_have.append("全身防雨硬壳或雨披 (严禁一次性塑料雨衣)")
+        # 穿衣指数 (Layering Index)
+        wind_ms = weather_worst.get('wind_ms', 3.0)
+        wind_kmh = wind_ms * 3.6
+        humidity = weather_worst.get('humidity', 50)
+        
+        # 体感温度计算
+        wind_chill_c = temp_c - (wind_ms * 0.8)
+        dynamic_feel_c = wind_chill_c + 12.0
+        
+        # 参数化穿衣指标
+        base_layer_material = "merino_wool" if (humidity > 60 and temp_c < 15) else "synthetic"
+        outer_layer_waterproof_mm = 10000 if rain_mm >= 5 else (5000 if rain_mm > 0 else 0)
+        outer_layer_windproof_cfm = 0 if (wind_kmh >= 20 or rain_mm >= 5) else 10
+        static_insulation_g = 150 if temp_c < 0 else (80 if temp_c < 10 else 0)
 
         return {
             "est_time_hrs": round(est_moving_time_hrs, 1),
@@ -45,8 +43,22 @@ class GearService:
                 "daily_water_L": round(daily_water_L, 1),
                 "daily_calories_kcal": round(daily_calories_kcal, 0)
             },
-            "gear": {
-                "must": must_have,
-                "optional": ["净水滤水器 (若沿途有溪流)", "备用鞋袜"]
+            "hardware": {
+                "sleeping_bag_comfort_temp_c": round(sleeping_bag_comfort_temp_c, 1),
+                "tent_wind_resistance_kmh": tent_wind_resistance_kmh,
+                "needs_water_filter": True # 可以根据沿途是否有水源外部判断，此处作为一个逻辑项产出
+            },
+            "clothing": {
+                "feels_like": {
+                    "forecast_temp_c": temp_c,
+                    "static_feel_c": round(wind_chill_c, 1),
+                    "dynamic_feel_c": round(dynamic_feel_c, 1)
+                },
+                "specs": {
+                    "base_layer_material": base_layer_material,
+                    "outer_layer_waterproof_mm": outer_layer_waterproof_mm,
+                    "outer_layer_windproof_cfm": outer_layer_windproof_cfm,
+                    "static_insulation_g": static_insulation_g
+                }
             }
         }

@@ -4,14 +4,13 @@ import json
 
 from .schemas import (
     RouteResponse, WeatherResponse, RiskResponse, GearResponse, 
-    LogisticsResponse, LayeringResponse, FullAnalysisResponse
+    LogisticsResponse, FullAnalysisResponse
 )
 from .services.route_service import RouteService
 from .services.weather_service import WeatherService
 from .services.risk_service import RiskService
 from .services.gear_service import GearService
 from .services.logistics_service import LogisticsService
-from .services.layering_service import LayeringService
 
 app = FastAPI(title="Hiking Assistant API", version="1.0.0")
 
@@ -21,7 +20,6 @@ weather_service = WeatherService()
 risk_service = RiskService()
 gear_service = GearService()
 logistics_service = LogisticsService()
-layering_service = LayeringService()
 
 @app.get("/health")
 async def health_check():
@@ -84,19 +82,25 @@ async def full_analysis(
     
     # 5. Plan Logistics
     logistics_data = await logistics_service.get_logistics(
-        (home_lat, home_lon), 
-        route_data["start_coords"], 
         route_data["end_coords"]
     )
     
-    # 6. Layering Recommend
-    layering_data = layering_service.recommend(worst_scenario)
-    
     return {
+        "metadata": {
+            "risk.risk_score": "0-100的量化风险分数。分数越高风险越大，受海拔、撤离难度、天气恶劣程度等影响。",
+            "risk.risk_level": "基于risk_score得出的文本风险定级（低/中/高/极高风险），仅作展示使用。",
+            "gear.hardware.sleeping_bag_comfort_temp_c": "推荐睡袋的舒适温标（摄氏度）。基于路线极端低温和海拔计算出的硬指标。",
+            "gear.hardware.tent_wind_resistance_kmh": "推荐帐篷的抗风等级要求（千米/小时）。",
+            "gear.clothing.specs.base_layer_material": "推荐内层贴身衣物的材质（merino_wool/synthetic），依据湿度和气温推断。",
+            "gear.clothing.specs.outer_layer_waterproof_mm": "推荐外层冲锋衣的防水等级上限要求（毫米水柱）。值为0表示无降雨无需冲锋衣。",
+            "gear.clothing.specs.outer_layer_windproof_cfm": "推荐外层冲锋衣的透气防风指数（CFM）。越接近0代表对防风性能要求越高（风大），10以上代表常规要求。",
+            "gear.clothing.specs.static_insulation_g": "推荐静态保暖层（羽绒/棉服）的充绒量基准（克）。参考值，天越冷要求充绒量越高。",
+            "gear.clothing.feels_like.static_feel_c": "暴露在风中且无高强度运动时的体感温度（计算了严重风寒效应的纯温度）。",
+            "gear.clothing.feels_like.dynamic_feel_c": "徒步运动状态下的核心体感温度（已抵消部分风寒）。"
+        },
         "route": route_data,
         "weather": weather_data,
         "risk": risk_data,
         "gear": gear_data,
-        "logistics": logistics_data,
-        "layering": layering_data
+        "logistics": logistics_data
     }

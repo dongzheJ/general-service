@@ -44,7 +44,8 @@ class RouteResponse(BaseModel):
     geojson: Dict[str, Any]
 
 class RiskResponse(BaseModel):
-    status: str
+    risk_score: float
+    risk_level: str
     environment_type: str
     hard_triggers: List[str]
 
@@ -53,42 +54,44 @@ class RationInfo(BaseModel):
     daily_calories_kcal: float
 
 class GearInfo(BaseModel):
-    must: List[str]
-    optional: List[str]
+    sleeping_bag_comfort_temp_c: float
+    tent_wind_resistance_kmh: int
+    needs_water_filter: bool
 
-class GearResponse(BaseModel):
-    est_time_hrs: float
-    ration: RationInfo
-    gear: GearInfo
-
-class LogisticsResponse(BaseModel):
-    road_dist_km: float
-    destination_city: str
-    transport_options: List[str]
-    food_suggestions: List[str]
+class SpecsInfo(BaseModel):
+    base_layer_material: str
+    outer_layer_waterproof_mm: int
+    outer_layer_windproof_cfm: int
+    static_insulation_g: float
 
 class FeelsLike(BaseModel):
     forecast_temp_c: float
     static_feel_c: float
     dynamic_feel_c: float
 
-class LayeringInfo(BaseModel):
-    base_layer: str
-    outer_layer: str
-    static_layer: str
-
-class LayeringResponse(BaseModel):
+class ClothingInfo(BaseModel):
     feels_like: FeelsLike
-    layering: LayeringInfo
+    specs: SpecsInfo
+
+class GearResponse(BaseModel):
+    est_time_hrs: float
+    ration: RationInfo
+    hardware: GearInfo
+    clothing: ClothingInfo
+
+class LogisticsResponse(BaseModel):
+    destination_area: str
+    search_type: str
+    food_suggestions: List[str]
 
 class FullAnalysisRequest(BaseModel):
     start_date: Optional[str] = None
     home_coords: Tuple[float, float] = (31.23, 121.47) # Default to Shanghai
 
 class FullAnalysisResponse(BaseModel):
+    metadata: Dict[str, str]
     route: RouteResponse
     weather: WeatherResponse
     risk: RiskResponse
     gear: GearResponse
     logistics: LogisticsResponse
-    layering: LayeringResponse
